@@ -6,8 +6,9 @@
   "irisColor" : [ 255, 255, 255 ],
   "irisTexture"   : "tin_coyote/iris_oval.bmp",
   //"scleraTexture" : "tin_coyote/sclera_tin.bmp",
-  "upperEyelid"   : "tin_coyote/upper.bmp",
-  "lowerEyelid"   : "tin_coyote/lower.bmp",
+  "upperEyelid"   : "tin_coyote/upper_oval.bmp",
+  "lowerEyelid"   : "tin_coyote/lower_oval.bmp",
+  "tracking"      : false, // Keep the oval fixed while the pupils move
   "irisRadius" : 85,
   //"slitPupilRadius" : 20,
   //"pupilMin" : 0.4,
