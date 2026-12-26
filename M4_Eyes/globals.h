@@ -79,6 +79,15 @@ GLOBAL_VAR bool      moveEyesRandomly    GLOBAL_INIT(true);   // Clear to suppre
 GLOBAL_VAR float     eyeTargetX          GLOBAL_INIT(0.0);  // Then set these continuously in user_loop.
 GLOBAL_VAR float     eyeTargetY          GLOBAL_INIT(0.0);  // Range is from -1.0 to +1.0.
 
+// Lightning overlay, shown for a while after the nose sensor is touched.
+// White pixels in the overlay image are see-through.
+GLOBAL_VAR char     *boltFilename        GLOBAL_INIT(NULL);
+GLOBAL_VAR uint16_t *boltData            GLOBAL_INIT(NULL); // NULL = feature off
+GLOBAL_VAR uint16_t  boltWidth           GLOBAL_INIT(0);
+GLOBAL_VAR uint16_t  boltHeight          GLOBAL_INIT(0);
+GLOBAL_VAR uint32_t  boltDuration        GLOBAL_INIT(6000);  // mS after last touch
+GLOBAL_VAR uint32_t  boltHold            GLOBAL_INIT(300);   // mS between strikes
+
 // Pin definition stuff will go here
 
 GLOBAL_VAR int8_t    lightSensorPin      GLOBAL_INIT(-1);
@@ -188,6 +197,8 @@ typedef struct {
   float    pupilFactor; // ditto
   float    blinkFactor;
   float    upperLidFactor, lowerLidFactor;
+  bool     boltOn;      // Saved per-eye, same for a whole frame
+  uint16_t boltShift;   // Overlay rotation 0-1023
 } eyeStruct;
 
 #ifdef INIT_EYESTRUCTS
@@ -214,6 +225,10 @@ extern bool            filesystem_change_flag GLOBAL_INIT(true);
 extern void            loadConfig(char *filename);
 extern ImageReturnCode loadEyelid(char *filename, uint8_t *minArray, uint8_t *maxArray, uint8_t init, uint32_t maxRam);
 extern ImageReturnCode loadTexture(char *filename, uint16_t **data, uint16_t *width, uint16_t *height, uint32_t maxRam);
+
+// Functions in sets.cpp
+extern void            loadEyeSets(uint8_t bootSet);
+extern void            selectEyeSet(uint8_t button);
 
 // Functions in memory.cpp
 extern uint32_t        availableRAM(void);

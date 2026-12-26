@@ -83,6 +83,19 @@ float    iris_prev[IRIS_LEVELS] = { 0 };
 float    iris_next[IRIS_LEVELS] = { 0 };
 uint16_t iris_frame = 0;
 
+// Touch-triggered lightning
+bool     boltActive = false;
+uint32_t boltStart  = 0L;
+
+// Draw the lightning over a white pixel of the eye; other colors are kept.
+// angle is 0-1023 around the eye, row is 0 to boltHeight-1.
+static inline uint16_t addBolt(uint16_t base, int angle, int row) {
+  if(!eye[eyeNum].boltOn || (base != 0xFFFF)) return base;
+  int tx = ((angle + eye[eyeNum].boltShift) & 1023) * boltWidth / 1024;
+  uint16_t c = boltData[row * boltWidth + tx];
+  return (c == 0xFFFF) ? base : c;
+}
+
 // Callback invoked after each SPI DMA transfer - sets a flag indicating
 // the next line of graphics can be issued as soon as its ready.
 static void dma_callback(Adafruit_ZeroDMA *dma) {
@@ -174,20 +187,20 @@ void setup() {
   Serial.printf("Available flash at start: %d\n", arcada.availableFlash());
   yield(); // Periodic yield() makes sure mass storage filesystem stays alive
 
-  // No file selector yet. In the meantime, you can override the default
-  // config file by holding one of the 3 edge buttons at startup (loads
-  // config1.eye, config2.eye or config3.eye instead). Keep fingers clear
-  // of the nose booper when doing this...it self-calibrates on startup.
+  // Pick the starting eyes: config.eye, or config1.eye, config2.eye or
+  // config3.eye by holding one of the 3 edge buttons at startup. The same
+  // buttons switch between them while running. Keep fingers clear of the
+  // nose booper when doing this...it self-calibrates on startup.
   // DO THIS BEFORE THE SPLASH SO IT DOESN'T REQUIRE A LENGTHY HOLD.
-  char *filename = (char *)"config.eye";
- 
+  uint8_t bootSet = 0;
+
   uint32_t buttonState = arcada.readButtons();
   if((buttonState & ARCADA_BUTTONMASK_UP) && arcada.exists("config1.eye")) {
-    filename = (char *)"config1.eye";
+    bootSet = 1;
   } else if((buttonState & ARCADA_BUTTONMASK_A) && arcada.exists("config2.eye")) {
-    filename = (char *)"config2.eye";
+    bootSet = 2;
   } else if((buttonState & ARCADA_BUTTONMASK_DOWN) && arcada.exists("config3.eye")) {
-    filename = (char *)"config3.eye";
+    bootSet = 3;
   }
 
   yield();
@@ -286,112 +299,11 @@ void setup() {
   // little feedback, that the board is not locked up, just thinking.
   if (!showSplashScreen) arcada.setBacklight(255);
 
-  // LOAD CONFIGURATION FILE -----------------------------------------------
+  // LOAD CONFIGURATION FILES, EYELIDS AND TEXTURE MAPS -------------------
 
-  loadConfig(filename);
-
-  // LOAD EYELIDS AND TEXTURE MAPS -----------------------------------------
-
-  // Experiencing a problem with MEMORY FRAGMENTATION when loading texture
-  // maps. These images only occupy RAM temporarily -- they're copied to
-  // internal flash memory and then freed. However, something is preventing
-  // the freed memory from restoring to a contiguous block. For example,
-  // if a texture image equal to about 50% of RAM is loaded/copied/freed,
-  // following this with a larger texture (or trying to allocate a larger
-  // polar lookup array) fails because RAM is fragmented into two segments.
-  // I've been through this code, Adafruit_ImageReader and Adafruit_GFX
-  // pretty carefully and they appear to be freeing RAM in the reverse order
-  // that they allocate (which should avoid fragmentation), but I'm likely
-  // overlooking something there or additional allocations are occurring
-  // in other libraries -- perhaps the filesystem and/or mass storage code.
-  // SO, here is the DIRTY WORKAROUND...
-  // Adafruit_ImageReader provides a bmpDimensions() function to determine
-  // the pixel size of an image without actually loading it. We can use this
-  // to estimate the RAM requirements for loading the image, then allocate
-  // a "booster seat" which makes the subsequent image load occur in higher
-  // memory, and the fragmenting part a bit beyond that. When the image and
-  // booster are both freed, that should restore a large contiguous chunk,
-  // leaving the fragments in high memory. Not TOO high though, we need to
-  // leave some RAM for the stack to operate over the lifetime of this
-  // program and to handle small heap allocations.
-
-  uint32_t maxRam = availableRAM() - stackReserve;
-
-  // Load texture maps for eyes
-  uint8_t e2;
-  for(e=0; e<NUM_EYES; e++) { // For each eye...
-    yield();
-    for(e2=0; e2<e; e2++) {    // Compare against each prior eye...
-      // If both eyes have the same iris filename...
-      if((eye[e].iris.filename && eye[e2].iris.filename) &&
-         (!strcmp(eye[e].iris.filename, eye[e2].iris.filename))) {
-        // Then eye 'e' can share the iris graphics from 'e2'
-        // rotate & mirror are kept distinct, just share image
-        eye[e].iris.data   = eye[e2].iris.data;
-        eye[e].iris.width  = eye[e2].iris.width;
-        eye[e].iris.height = eye[e2].iris.height;
-        break;
-      }
-    }
-    if((!e) || (e2 >= e)) { // If first eye, or no match found...
-      // If no iris filename was specified, or if file fails to load...
-      if((eye[e].iris.filename == NULL) || (loadTexture(eye[e].iris.filename,
-        &eye[e].iris.data, &eye[e].iris.width, &eye[e].iris.height,
-        maxRam) != IMAGE_SUCCESS)) {
-        // Point iris data at the color variable and set image size to 1px
-        eye[e].iris.data  = &eye[e].iris.color;
-        eye[e].iris.width = eye[e].iris.height = 1;
-      }
-      // Huh. The booster seat idea STILL doesn't always work right,
-      // something leaking in upper memory. Keep shrinking down the
-      // booster seat size a bit each time we load a texture. Feh.
-      maxRam -= 20;
-    }
-    // Repeat for sclera...
-    for(e2=0; e2<e; e2++) {    // Compare against each prior eye...
-      // If both eyes have the same sclera filename...
-      if((eye[e].sclera.filename && eye[e2].sclera.filename) &&
-         (!strcmp(eye[e].sclera.filename, eye[e2].sclera.filename))) {
-        // Then eye 'e' can share the sclera graphics from 'e2'
-        // rotate & mirror are kept distinct, just share image
-        eye[e].sclera.data   = eye[e2].sclera.data;
-        eye[e].sclera.width  = eye[e2].sclera.width;
-        eye[e].sclera.height = eye[e2].sclera.height;
-        break;
-      }
-    }
-    if((!e) || (e2 >= e)) { // If first eye, or no match found...
-      // If no sclera filename was specified, or if file fails to load...
-      if((eye[e].sclera.filename == NULL) || (loadTexture(eye[e].sclera.filename,
-        &eye[e].sclera.data, &eye[e].sclera.width, &eye[e].sclera.height,
-        maxRam) != IMAGE_SUCCESS)) {
-        // Point sclera data at the color variable and set image size to 1px
-        eye[e].sclera.data  = &eye[e].sclera.color;
-        eye[e].sclera.width = eye[e].sclera.height = 1;
-      }
-      maxRam -= 20; // See note above
-    }
-  }
-
-  // Load eyelid graphics.
-  yield();
-  ImageReturnCode status;
-
-  status = loadEyelid(upperEyelidFilename ?
-    upperEyelidFilename : (char *)"upper.bmp",
-    upperClosed, upperOpen, DISPLAY_SIZE-1, maxRam);
-
-  status = loadEyelid(lowerEyelidFilename ?
-    lowerEyelidFilename : (char *)"lower.bmp",
-    lowerOpen, lowerClosed, 0, maxRam);
-
-  // Filenames are no longer needed...
-  for(e=0; e<NUM_EYES; e++) {
-    if(eye[e].sclera.filename) free(eye[e].sclera.filename);
-    if(eye[e].iris.filename)   free(eye[e].iris.filename);
-  }
-  if(lowerEyelidFilename) free(lowerEyelidFilename);
-  if(upperEyelidFilename) free(upperEyelidFilename);
+  // See sets.cpp. Note the "booster seat" workaround for memory
+  // fragmentation in loadTexture() and loadEyelid().
+  loadEyeSets(bootSet);
 
   // Note that calls to availableRAM() at this point will return something
   // close to reserveSpace, suggesting very little RAM...but that function
@@ -669,6 +581,16 @@ void loop() {
         boopSum = 0;
       }
 
+      // Touching the nose starts the lightning; it runs on for boltDuration
+      if(booped) {
+        boltActive = true;
+        boltStart  = millis();
+      } else if(boltActive && ((millis() - boltStart) >= boltDuration)) {
+        boltActive = false;
+      }
+      eye[eyeNum].boltOn    = boltActive && boltData;
+      eye[eyeNum].boltShift = ((millis() / boltHold) * 397 + eyeNum * 211) & 1023;
+
       float mins = (float)millis() / 60000.0;
       if(eye[eyeNum].iris.iSpin) {
         // Spin works in fixed amount per frame (eyes may lose sync, but "wagon wheel" tricks work)
@@ -835,18 +757,24 @@ void loop() {
               }
               // Convert angle/dist to texture map coords
               if(dist >= 0) { // Sclera
+                int boltAngle = angle; // Before texture rotation
                 angle = ((angle + eye[eyeNum].sclera.angle) & 1023) ^ eye[eyeNum].sclera.mirror;
                 int tx = angle * eye[eyeNum].sclera.width  / 1024; // Texture map x/y
                 int ty = dist  * eye[eyeNum].sclera.height / 128;
-                *ptr++ = eye[eyeNum].sclera.data[ty * eye[eyeNum].sclera.width + tx];
+                *ptr++ = addBolt(eye[eyeNum].sclera.data[ty * eye[eyeNum].sclera.width + tx],
+                  boltAngle, dist * (boltHeight / 2) / 128); // Top half of overlay
               } else if(dist > -128) { // Iris or pupil
                 int ty = dist * iPupilFactor / -32768;
                 if(ty >= eye[eyeNum].iris.height) { // Pupil
                   *ptr++ = eye[eyeNum].pupilColor;
                 } else { // Iris
+                  int boltAngle = angle;
                   angle = ((angle + eye[eyeNum].iris.angle) & 1023) ^ eye[eyeNum].iris.mirror;
                   int tx = angle * eye[eyeNum].iris.width / 1024;
-                  *ptr++ = eye[eyeNum].iris.data[ty * eye[eyeNum].iris.width + tx];
+                  int boltRow = -dist * (boltHeight / 2) / 80; // Bottom half of overlay
+                  if(boltRow > boltHeight / 2 - 1) boltRow = boltHeight / 2 - 1;
+                  *ptr++ = addBolt(eye[eyeNum].iris.data[ty * eye[eyeNum].iris.width + tx],
+                    boltAngle, boltHeight / 2 + boltRow);
                 }
               } else {
                 *ptr++ = eye[eyeNum].backColor; // Back of eye
@@ -975,6 +903,13 @@ void loop() {
           Serial.print("Voice pitch: ");
           Serial.println(currentPitch);
         }
+      }
+      if(!voiceOn) { // Buttons switch eyes (with voice on, they set pitch)
+        arcada.readButtons();
+        uint32_t pressed = arcada.justPressedButtons();
+        if(pressed & ARCADA_BUTTONMASK_UP)        selectEyeSet(1);
+        else if(pressed & ARCADA_BUTTONMASK_A)    selectEyeSet(2);
+        else if(pressed & ARCADA_BUTTONMASK_DOWN) selectEyeSet(3);
       }
 #endif
       user_loop();

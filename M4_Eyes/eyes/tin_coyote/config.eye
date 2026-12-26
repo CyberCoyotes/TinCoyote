@@ -9,6 +9,10 @@
   "upperEyelid"   : "tin_coyote/upper_oval.bmp",
   "lowerEyelid"   : "tin_coyote/lower_oval.bmp",
   "tracking"      : false, // Keep the oval fixed while the pupils move
+  // Touch the nose sensor for lightning. Needs firmware built from this repo.
+  "boltTexture"   : "tin_coyote/bolt_overlay.bmp",
+  "boltSeconds"   : 6,
+  "boltHoldMs"    : 1,     // 1 = new strike every frame; higher is calmer
   "left" : {
   },
   "right" : {
