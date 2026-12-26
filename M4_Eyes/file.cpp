@@ -112,6 +112,13 @@ void loadConfig(char *filename) {
       v = doc["lowerEyelid"];
       if(v.is<const char*>())    lowerEyelidFilename = strdup(v);
 
+      v = doc["boltTexture"];
+      if(v.is<const char*>())    boltFilename = strdup(v);
+      v = doc["boltSeconds"];
+      if(v.is<int>())            boltDuration = v.as<int>() * 1000;
+      v = doc["boltHoldMs"];
+      if(v.is<int>() && (v.as<int>() > 0)) boltHold = v.as<int>();
+
       lightSensorMin   = doc["lightSensorMin"] | lightSensorMin;
       lightSensorMax   = doc["lightSensorMax"] | lightSensorMax;
       if(lightSensorMin > 1023)   lightSensorMin = 1023;

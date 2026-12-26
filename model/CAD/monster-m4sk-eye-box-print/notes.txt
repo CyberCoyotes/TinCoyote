@@ -1,0 +1,12 @@
+Sizes here may be rounded. The STEP files have the exact nominal sizes.
+
+From the build steps for 7-test-peg-x1.step, 6-test-peg-x1.step, 5-test-peg-x1.step, 3-test-peg-x1.step, 4-test-peg-x1.step
+  Print the set of pegs first: Print all five on one plate, in one color. They lie on their flat sides. No supports. Each has its size in mm on the end. Brush off any blobs or strings.
+
+From the build steps for 2-back-panel-x1.step
+  Print the panel outside face down: The two peg sockets stand up from the bed. No supports. Clear any strings out of both sockets.
+  Try the pegs in both sockets: Set aside any peg that sticks here. Don't pick a winner yet. These sockets are a little wider than the holes in the box.
+
+From the build steps for 1-eye-box-x1.step
+  Print the box face down: Eye openings on the bed. No supports. Let it cool before you pull it off.
+  Pick the winning peg: Try the pegs in both holes in the top, smallest first. The winner is the biggest one that drops in by itself and spins with a light touch. If none spin, sand the holes a little. Use the winning size for all your toppers.
