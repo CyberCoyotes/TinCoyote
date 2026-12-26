@@ -14,14 +14,13 @@
   "upperEyelid"     : "tin_coyote/upper_oval.bmp",
   "lowerEyelid"     : "tin_coyote/lower_oval.bmp",
   "tracking"        : false,
-  // Bolts jump this far around the eye on every frame (1024 = full turn),
-  // so they strike like the touch lightning. Keep iris and sclera equal.
+  // Bolt rotation speed in turns per minute. Negative turns the other way.
   "right" : {
-    "irisiSpin"   : 181,
-    "scleraiSpin" : 181
+    "irisSpin"   : 45,
+    "scleraSpin" : 45
   },
   "left" : {
-    "irisiSpin"   : 875,
-    "scleraiSpin" : 875
+    "irisSpin"   : -50,
+    "scleraSpin" : -50
   }
 }
